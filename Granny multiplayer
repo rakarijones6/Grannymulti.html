@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Granny 3: Return to the School Multiplayer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0d0d0d;
+            color: #d1d1d1;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+        }
+        #ui-layer {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle, #1a1a1a 0%, #050505 100%);
+            pointer-events: auto;
+        }
+        .hidden {
+            display: none !important;
+        }
+        h1 {
+            color: #8b0000;
+            font-size: 3rem;
+            text-transform: uppercase;
+            letter-spacing: 5px;
+            margin-bottom: 30px;
+            text-shadow: 0 0 10px rgba(139, 0, 0, 0.7);
+            text-align: center;
+        }
+        .btn {
+            background: #222;
+            color: #b0b0b0;
+            border: 2px solid #555;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-family: inherit;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+            width: 250px;
+            text-align: center;
+        }
+        .btn:hover {
+            background: #8b0000;
+            color: #fff;
+            border-color: #ff0000;
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.4);
+        }
+        #lobby-list {
+            width: 300px;
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #444;
+            margin-bottom: 20px;
+            background: #111;
+        }
+        .lobby-item {
+            padding: 10px;
+            border-bottom: 1px solid #333;
+            cursor: pointer;
+            text-align: center;
+        }
+        .lobby-item:hover {
+            background: #222;
+            color: #fff;
+        }
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+        .hud-panel {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 20px;
+            border: 1px solid #333;
+            border-radius: 4px;
+            pointer-events: auto;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            border: 2px solid rgba(255,255,255,0.5);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+        #interact-prompt {
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            background: rgba(139, 0, 0, 0.8);
+            padding: 5px 15px;
+            border-radius: 3px;
+            font-size: 0.9rem;
+            display: none;
+        }
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        #slendrina-jumpscare {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 0, 0, 0.15);
+            backdrop-filter: blur(0px);
+            z-index: 5;
+            pointer-events: none;
+            display: none;
+            transition: backdrop-filter 0.2s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <!-- Main Menu -->
+        <div id="menu-screen" class="screen">
+            <h1>Granny 3<br><span style="font-size: 1.5rem; color: #555;">Return to School Multiplayer</span></h1>
+            <button class="btn" onclick="showScreen('lobby-screen')">Play Online</button>
+            <button class="btn" onclick="alert('Controls:\nWASD - Move\nMouse - Look\nF - Interact\nShift - Sprint\nC - Crouch')">Controls</button>
+        </div>
+
+        <!-- Lobby Selection -->
+        <div id="lobby-screen" class="screen hidden">
+            <h1>Available Servers</h1>
+            <div id="lobby-list">
+                <div class="lobby-item" onclick="startGame('Dark Corridors')">Dark Corridors (2/4)</div>
+                <div class="lobby-item" onclick="startGame('Classroom 101')">Classroom 101 (1/4)</div>
+                <div class="lobby-item" onclick="startGame('Horror Squad')">Horror Squad (3/4)</div>
+            </div>
+            <button class="btn" onclick="startGame('My Custom Server')">Host Match</button>
+            <button class="btn" onclick="showScreen('menu-screen')">Back</button>
+        </div>
+
+        <!-- Gameplay HUD -->
+        <div id="hud" class="hidden">
+            <div style="display: flex; justify-content: space-between; width: 100%;">
+                <div class="hud-panel">
+                    <div>Health: <span id="hp-val" style="color: #ff3333;">100</span>%</div>
+                    <div>Stamina: <span id="stamina-val" style="color: #33ff33;">100</span>%</div>
+                </div>
+                <div class="hud-panel" style="text-align: right;">
+                    <div id="room-name">Server: Connected</div>
+                    <div>Players Alive: <span style="color: #00ffff;">4/4</span></div>
+                </div>
+            </div>
+
+            <div id="crosshair"></div>
+            <div id="interact-prompt">[F] Search Desk</div>
+
+            <div style="display: flex; justify-content: space-between; width: 100%; align-items: flex-end;">
+                <div class="hud-panel">
+                    <div>Objective: <span id="obj-text" style="color: #ffff33;">Find Administrative Key</span></div>
+                </div>
+                <div class="hud-panel">
+                    <div>Inventory: <span id="inv-val" style="color: #aaa;">Empty</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="gameover-screen" class="screen hidden">
+            <h1 id="end-title">You Died</h1>
+            <p id="end-reason" style="margin-bottom: 30px; color: #aaa;"></p>
+            <button class="btn" onclick="showScreen('menu-screen')">Main Menu</button>
+        </div>
+    </div>
+
+    <!-- Red flash screen for Slendrina look mechanic -->
+    <div id="slendrina-jumpscare"></div>
+
+    <!-- 3D Environment Canvas Rendering -->
+    <canvas id="game-canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let gameState = 'menu';
+        let player = { x: 0, y: 0, angle: 0, hp: 100, stamina: 100, inventory: 'None' };
+        let keys = {};
+        let mouseX = 0;
+        let granny = { x: 300, y: 300, active: false };
+        let slendrina = { x: 150, y: 100, visible: false, triggerZone: false };
+        let objectiveStep = 0;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function showScreen(screenId) {
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.add('hidden');
+
+            if(screenId === 'hud') {
+                document.getElementById('hud').classList.remove('hidden');
+                gameState = 'playing';
+            } else {
+                document.getElementById(screenId).classList.remove('hidden');
+                gameState = 'menu';
+            }
+        }
+
+        function startGame(serverName) {
+            document.getElementById('room-name').innerText = `Server: ${serverName}`;
+            player.hp = 100;
+            player.stamina = 100;
+            player.inventory = 'None';
+            objectiveStep = 0;
+            granny.active = true;
+            slendrina.visible = false;
+            updateHUD();
+            showScreen('hud');
+            
+            // Request pointer lock for standard FPS controls context
+            canvas.requestPointerLock = canvas.requestPointerLock || canvas.mozRequestPointerLock;
+            canvas.requestPointerLock();
+        }
+
+        window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+        window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+        window.addEventListener('mousemove', e => {
+            if (document.pointerLockElement === canvas) {
+                player.angle += e.movementX * 0.003;
+            }
+        });
+
+        function updateHUD() {
+            document.getElementById('hp-val').innerText = Math.max(0, Math.floor(player.hp));
+            document.getElementById('stamina-val').innerText = Math.floor(player.stamina);
+            document.getElementById('inv-val').innerText = player.inventory;
+            
+            const objectives = [
+                "Find School Master Key",
+                "Locate Shotgun in Locker Room",
+                "Find 3 Fuses in Basement",
+                "Unlock Main Gate and Escape!"
+            ];
